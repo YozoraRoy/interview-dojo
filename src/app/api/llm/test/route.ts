@@ -1,4 +1,5 @@
 import { NextResponse } from "next/server";
+import { reportUsageToControlCenter } from "@/lib/llm/ledger.ts";
 import { createProviderById, parseByokFromHeaders } from "@/lib/llm/router.ts";
 import type { ProviderId } from "@/lib/llm/types.ts";
 
@@ -35,11 +36,22 @@ export async function POST(request: Request) {
       [{ role: "user", content: "Reply with OK only." }],
       { model, temperature: 0, maxTokens: 16, signal: AbortSignal.timeout(15000) },
     );
+    const latencyMs = Date.now() - start;
+    reportUsageToControlCenter(
+      {
+        provider: providerId,
+        model,
+        inputTokens: res.usage?.inputTokens ?? 8,
+        outputTokens: res.usage?.outputTokens ?? 2,
+        latencyMs,
+      },
+      "llm-test",
+    );
     return NextResponse.json({
       ok: true,
       provider: providerId,
       model,
-      latencyMs: Date.now() - start,
+      latencyMs,
       sample: res.text.slice(0, 40),
     });
   } catch (err) {
